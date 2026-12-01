@@ -12,14 +12,19 @@ def addHeader(rootnode,
                                    ])
     settings.addObject('RequiredPlugin', name="header",
                        pluginName=['Sofa.GL.Component.Shader',  # needed for LightManager
+                                   'Sofa.GL.Component.Rendering3D',  # Needed to use components [OglModel]
                                    'Sofa.Component.Collision.Detection.Algorithm',
                                    'Sofa.Component.Collision.Detection.Intersection',
+                                   'Sofa.Component.Collision.Geometry',  # Needed to use components [PointCollisionModel, ...]
                                    'Sofa.Component.AnimationLoop',
                                    'Sofa.Component.Collision.Response.Contact',
                                    # Needed to use components [RuleBasedContactManager]
                                    'Sofa.Component.Constraint.Lagrangian.Solver',
                                    # Needed to use components [GenericConstraintSolver]
                                    'Sofa.Component.StateContainer',  # Needed to use components [MechanicalObject]
+                                   'Sofa.Component.Mass',  # Needed to use components [UniformMass]
+                                   'Sofa.Component.Mapping.NonLinear',  # Needed to use components [RigidMapping]
+                                   'Sofa.Component.Topology.Container.Constant',  # Needed to use components [MeshTopology]
                                    'Sofa.Component.Visual',  # Needed to use components [VisualStyle]
                                    'Sofa.GUI.Component',  # Needed to use components [AttachBodyButtonSetting]
                                    "Sofa.Component.IO.Mesh"

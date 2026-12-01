@@ -17,7 +17,7 @@ def addSkinningFrames(robot):
 class SplatAssignment(Sofa.Core.Controller):
     def __init__(self, robot, cloud, *args, **kwargs):
         super().__init__(self, *args, **kwargs)
-        self.addData('idx', type='vector<int>', value=[0]*len(cloud.geometry.container.positions.value))
+        self.addData('idx', type='vector<int>', value=[0]*len(cloud.container.positions.value))
         self.name = "SplatAssignment"
         self.robot, self.cloud = robot, cloud
         self.done = False
@@ -49,7 +49,7 @@ class SplatAssignment(Sofa.Core.Controller):
                     mesh = scene.add_triangles(o3d.core.Tensor(v), o3d.core.Tensor(f))
                     mesh_index[mesh] = index
 
-        pts = np.array(self.cloud.geometry.container.positions.value, dtype=np.float32)
+        pts = np.array(self.cloud.container.positions.value, dtype=np.float32)
         res = scene.compute_closest_points(o3d.core.Tensor(pts)) # Calcule le mesh le plus proche pour chaque point
         pts_ids = res['geometry_ids'].numpy() # Liste des meshs les plus proches pour chaque point
 

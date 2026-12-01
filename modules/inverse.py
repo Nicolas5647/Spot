@@ -1,0 +1,184 @@
+from modules.spot import loadAnimations, keyframeTimes, feetAt, findKeyframes, LinearRamp, LEGS
+from splib3 import animation
+from urchin import URDF
+import Sofa
+import numpy as np
+from scipy.spatial.transform import Rotation as R, Slerp
+
+
+def setupInverse(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1]):
+    robot = simulation.SpotRobot.Robot
+    addJointActuator(robot)
+    addSliddingActuator(simulation.SpotRobot.RootJoint)
+    target = addTarget(rootnode, position)
+    goals = addGoals(target)
+    addEffector(robot, goals)
+    addRootJointEffector(robot.Joints.root_joint, target)
+    return target, goals
+
+
+def spotAnimation(goals, anim, dt, factor):
+    goals.mapping.initialPoints = feetAt(anim, dt, factor).tolist()
+
+
+def composePose(begin, relPosition, relRotation):
+    rotationBegin = R.from_quat(begin[3:])
+    position = begin[:3] + rotationBegin.apply(relPosition)
+    rotation = (rotationBegin * relRotation).as_quat()
+    return position, rotation
+
+
+def targetAnimation(target, frames, dt, state, factor):
+    mo = target.MechanicalObject
+
+    # Nouvelle boucle (ou premier appel) : on repart de la pose actuelle de la cible
+    if state["begin"] is None or (state["previous"] is not None and factor < state["previous"]):
+        state["begin"] = np.array(mo.position.value[0], dtype=float, copy=True)
+    state["previous"] = factor
+    begin = state["begin"]
+
+    if len(frames) == 1:
+        deplacement = np.asarray(frames[0], dtype=float)
+        relPosition = deplacement[:3] * factor
+        relRotation = Slerp([0, 1], R.from_quat([[0, 0, 0, 1], deplacement[3:]]))(factor)
+    else:
+        i, j, local = findKeyframes(dt, factor)
+        if j < i:
+            j, local = i, 0.0
+        a = np.asarray(frames[i], dtype=float)
+        b = np.asarray(frames[j], dtype=float)
+        relPosition = LinearRamp(a[:3], b[:3], local)
+        relRotation = Slerp([0, 1], R.from_quat([a[3:], b[3:]]))(local)
+
+    position, rotation = composePose(begin, relPosition, relRotation)
+    with mo.position.writeableArray() as w:
+        w[0][:3] = position
+        w[0][3:] = rotation
+
+
+def hasRootFrames(anim):
+    return len(anim["frames"]) > 0 and all("root" in f for f in anim["frames"])
+
+
+def relativeRootFrames(anim):
+    roots = np.array([f["root"] for f in anim["frames"]], dtype=float)
+    rotation0 = R.from_quat(roots[0, 3:])
+    relPositions = rotation0.inv().apply(roots[:, :3] - roots[0, :3])
+    relRotations = (rotation0.inv() * R.from_quat(roots[:, 3:])).as_quat()
+    return np.hstack([relPositions, relRotations]).tolist()
+
+
+class AnimationController(Sofa.Core.Controller):
+    def __init__(self, target, goals, manager, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.name = "AnimationController"
+        self.done = False
+        self.target = target
+        self.goals = goals
+        self.manager = manager
+        self.index = 0
+        self.lastKey = ""
+        self.currentSpotAnim = None
+        self.currentTargetAnim = None
+        self.animations = loadAnimations()
+        self.animationsTarget = {key: [[0, 0, 0, 0, 0, 0, 1]] for key in self.animations}
+        for key, anim in self.animations.items():
+            if len(anim["frames"]) > 1:
+                if hasRootFrames(anim):
+                    self.animationsTarget[key] = relativeRootFrames(anim)
+                else:
+                    arrfl = np.asarray([f["fl"] for f in anim["frames"]])
+                    x = np.mean(abs(np.min(arrfl[:, 0]) - np.max(arrfl[:, 0])))
+                    self.animationsTarget[key] = [[x, 0, 0, 0, 0, 0, 1]]
+
+    def onKeypressedEvent(self, event):
+        key = list(self.animations)[self.index]
+        anim = self.animations[key]
+        dt = keyframeTimes(anim)
+        print(f"{key} animation")
+
+        if self.currentSpotAnim:
+            self.manager.removeAnimation(self.currentSpotAnim)
+        animation.animate(spotAnimation, {"goals": self.goals, "anim": anim, "dt": dt},
+                          duration=anim["duration"], mode="loop")
+        self.currentSpotAnim = self.manager.animations[-1]
+
+        if self.lastKey != key:
+            self.lastKey = key
+            if self.currentTargetAnim:
+                self.manager.removeAnimation(self.currentTargetAnim)
+            state = {"begin": None, "previous": None}
+            animation.animate(targetAnimation, {"target": self.target, "frames": self.animationsTarget[key], "dt": dt, "state": state},
+                              duration=anim["duration"], mode="loop")
+            self.currentTargetAnim = self.manager.animations[-1]
+
+        self.index = (self.index + 1) % len(self.animations)
+
+    def onAnimateBeginEvent(self, event):
+        if self.done:
+            return
+        self.done = True
+        self.onKeypressedEvent("")
+
+
+def addJointActuator(robot):
+    urdf = URDF.load('data/model.urdf')
+    jointNodes = [n for n in robot.Joints.children if n.name.value not in ("universe", "root_joint")]
+    for i, node in enumerate(jointNodes):
+        limit = urdf.joint_map[node.name.value].limit
+        robot.addObject('JointActuator', template='Vec1', name='joint' + str(i), index=i,
+                        maxAngle=limit.upper, minAngle=limit.lower, initAngle=0,
+                        maxAngleVariation=0.05)
+
+
+def addSliddingActuator(node):
+    node.addObject('UniformMass', template='Rigid3', totalMass=16)
+    for name, direction, force in [("SlideX", [1, 0, 0, 0, 0, 0], 10000), ("SlideY", [0, 1, 0, 0, 0, 0], 10000),
+                                   ("SlideZ", [0, 0, 1, 0, 0, 0], 10000), ("RotateX", [0, 0, 0, 1, 0, 0], 1000),
+                                   ("RotateY", [0, 0, 0, 0, 1, 0], 1000), ("RotateZ", [0, 0, 0, 0, 0, 1], 1000)]:
+        node.addObject('SlidingActuator', name=name, template='Rigid3', indices=0, direction=direction,
+                       maxDispVariation=0.1, maxForce=force, minForce=-force)
+
+
+def addEffector(robot, goals):
+    for node in robot.Joints.children:
+        if node.name.value.endswith("kn"):
+            leg = node.name.value[:2]
+            effector = node.addChild("Effector")
+            effector.addObject("MechanicalObject", name="MechanicalObject", position=[0, 0, -0.35])
+            effector.addObject('PositionEffector', indices=0, effectorGoal=goals.getChild(leg).dofs.position.getLinkPath(),
+                               weight=1, useDirections=[1, 1, 1])
+            effector.addObject("RigidMapping")
+
+
+def addRootJointEffector(node, target):
+    effector = node.addChild('Effector')
+    effector.addObject('MechanicalObject', template="Rigid3", position=[0, 0, 0, 0, 0, 0, 1],
+                       showObject=True, drawMode=2, showObjectScale=0.1)
+    effector.addObject('PositionEffector', template="Rigid3", indices=0, effectorGoal=target.MechanicalObject.position.getLinkPath(),
+                       weight=5, useDirections=[1, 1, 1, 1, 1, 1])
+    effector.addObject('RigidMapping')
+
+
+def addGoals(target):
+    positions = [[0.594152228928174, 0.1659450060830276, -0.5408313014780995],
+                 [0.5941522289614842, -0.1659449980128254, -0.540831302760199],
+                 [-0.0015037042913236265, 0.1659449964009789, -0.5335857022040742],
+                 [-0.0015037043397926886, -0.1659450018970651, -0.5335857006252905]]
+    goals = target.addChild("Goals")
+    goals.addObject('MechanicalObject', name='dofs', template='Vec3', position=positions,
+                    showObject=True, showObjectScale=0.05, drawMode=2)
+    goals.addObject('RigidMapping', name="mapping")
+
+    for i, name in enumerate(LEGS):
+        g = goals.addChild(name)
+        g.addObject('MechanicalObject', name='dofs', template='Vec3')
+        g.addObject('SubsetMapping', input=goals.dofs.getLinkPath(),
+                    output=g.dofs.getLinkPath(), indices=[i], handleTopologyChange=False)
+    return goals
+
+
+def addTarget(rootnode, position=[0, 0, 0, 0, 0, 0, 1]):
+    target = rootnode.addChild('Target')
+    target.addObject('MechanicalObject', template="Rigid3", position=position, showObject=True, showObjectScale=0.15)
+    return target

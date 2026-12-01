@@ -1,6 +1,6 @@
 from modules.header import addHeader, addSolvers
 from splib3 import animation
-from spot import addSliddingActuator, addTarget, addRootJointEffector, printTree
+from modules.inverse import addSliddingActuator, addTarget, addRootJointEffector
 from math import pi
 import numpy as np
 from scipy.spatial.transform import Rotation as R, Slerp
