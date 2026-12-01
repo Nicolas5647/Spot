@@ -1,0 +1,18 @@
+from modules.header import addHeader, addSolvers
+from modules.spot import setupRobot
+from modules.inverse import setupInverse, AnimationController
+from splib3 import animation
+
+
+def createScene(rootnode):
+    settings, modelling, simulation = addHeader(rootnode, inverse=True)
+    rootnode.ConstraintSolver.epsilon = 1e-3
+    manager = animation.AnimationManager(rootnode)
+    rootnode.addObject(manager)
+
+    addSolvers(simulation, rayleighStiffness=0)
+    rootnode.VisualStyle.displayFlags = ["showVisual"]
+
+    robot, cloud = setupRobot(rootnode, simulation)
+    target, goals = setupInverse(rootnode, simulation)
+    rootnode.addObject(AnimationController(target, goals, manager))

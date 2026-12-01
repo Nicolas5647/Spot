@@ -1,5 +1,5 @@
 from modules.header import addHeader, addSolvers
-from spot import SpotRobot
+from modules.robot import SpotRobot
 from splib3 import animation
 from math import pi
 import Sofa

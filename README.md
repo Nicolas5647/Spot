@@ -57,5 +57,7 @@ Simulation of the Spot robot using the SoftRobots and Sofa.RigidBodyDynamics plu
     ```
 2. In the same terminal, launch the simulation by running:
     ```bash
-    runSofa -l SofaPython3,SofaImGui -g imgui scene.py
+    runSofa -l SofaPython3,SofaImGui -g imgui inverse.py
     ```
+    - `inverse.py`: Spot follows the animations using inverse kinematics
+   
