@@ -2,24 +2,20 @@ import Sofa
 import numpy as np
 import open3d as o3d
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation as R
 
 IDENTITY = [0., 0., 0., 0., 0., 0., 1.]
 
 
 class SplatAssignment(Sofa.Core.Controller):
-    """Rattache chaque splat d'un Cloud à un repère du robot et met à jour les repères à chaque pas.
 
-    frames      : Data des repères du robot (Rigid3 ou Vec3), ou fonction qui renvoie les repères.
-    anchors     : fonction qui renvoie une liste de (sommets, triangles ou None, indice du repère) ;
-                  chaque splat prend le repère de l'ancre la plus proche. Par défaut : les repères eux-mêmes.
-    maxDistance : au-delà, le splat reste fixe.
-    """
-
-    def __init__(self, cloud, frames, anchors=None, maxDistance=None, *args, **kwargs):
+    def __init__(self, cloud, frames, anchors=None, maxDistance=None, neighbors=10, *args, **kwargs):
         kwargs.setdefault('name', 'SplatAssignment')
         Sofa.Core.Controller.__init__(self, *args, **kwargs)
         self.cloud = cloud
         self.source = (frames, anchors, maxDistance)
+        self.neighbors = neighbors
+        self.rest = {}
         self.addData(name='idx', type='vector<int>', value=[0] * len(cloud.container.positions.value),
                      help='Indice du repère de chaque splat', group='Skinning')
         self.ready = False
@@ -28,15 +24,34 @@ class SplatAssignment(Sofa.Core.Controller):
         frames, _, maxDistance = self.source
         f = np.asarray(frames.value if hasattr(frames, 'value') else frames(), dtype=float)
         if f.shape[1] == 3:
-            f = np.hstack([f, np.tile(IDENTITY[3:], (len(f), 1))])
+            f = np.hstack([f, self.localRotations(f)])
         if maxDistance is not None:
             f = np.vstack([f, IDENTITY])
         return f
 
+    def localRotations(self, pos):
+        if self.neighbors < 3: # pas de rotation
+            return np.tile(IDENTITY[3:], (len(pos), 1))
+        if not self.rest: # position de repos et voisins de chaque point
+            self.rest['pos'] = pos.copy()
+            self.rest['neighbors'] = cKDTree(pos).query(pos, k=min(self.neighbors + 1, len(pos)))[1]
+
+        # centrés sur leur moyenne du voisinage
+        P0, P = self.rest['pos'][self.rest['neighbors']], pos[self.rest['neighbors']]
+        P0 -= P0.mean(1, keepdims=True)
+        P -= P.mean(1, keepdims=True)
+
+        # rotation qui amène au mieux P0 sur P
+        U, _, Vt = np.linalg.svd(P0.transpose(0, 2, 1) @ P)
+        # évite une symétrie à la place d'une rotation
+        U[:, :, 2] *= np.linalg.det(U @ Vt)[:, None]
+        return R.from_matrix(U @ Vt).inv().as_quat()
+
     def closestAnchor(self, splats, frames):
         anchors = self.source[1]
         if anchors is None:
-            dist, idx = cKDTree(frames[:, :3]).query(splats, k=1)
+            robotFrames = frames if self.source[2] is None else frames[:-1]
+            dist, idx = cKDTree(robotFrames[:, :3]).query(splats, k=1)
             return idx, dist
 
         anchors = anchors()

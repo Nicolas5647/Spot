@@ -2,7 +2,7 @@ from splib3.animation import AnimationManager
 
 from modules.common.cloud import Cloud
 from modules.common.miniskinning import SplatAssignment
-from modules.trunk.trunk import Trunk, TrunkSections, effectorTarget
+from modules.trunk.trunk import Trunk, effectorTarget
 
 
 def createScene(rootNode):
@@ -65,7 +65,6 @@ def createScene(rootNode):
     cloud = rootNode.addChild(Cloud("cloud", "splats/trompe_scale.ply"))
     rootNode.init()
 
-    sections = TrunkSections(simulation.Trunk, cloud, nSections=30)
-    rootNode.addObject(SplatAssignment(cloud, frames=sections.frames)).setup()
+    rootNode.addObject(SplatAssignment(cloud, frames=simulation.Trunk.dofs.position, maxDistance=6)).setup()
 
     simulation.Trunk.VisualModel.OglModel.enable.value = False
