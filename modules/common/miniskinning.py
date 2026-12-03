@@ -13,19 +13,21 @@ class SplatAssignment(Sofa.Core.Controller):
         kwargs.setdefault('name', 'SplatAssignment')
         Sofa.Core.Controller.__init__(self, *args, **kwargs)
         self.cloud = cloud
-        self.source = (frames, anchors, maxDistance)
+        self.frames = frames if callable(frames) else (lambda: frames.value)
+        self.anchors = anchors
+        self.maxDistance = maxDistance
         self.neighbors = neighbors
         self.rest = {}
         self.addData(name='idx', type='vector<int>', value=[0] * len(cloud.container.positions.value),
                      help='Indice du repère de chaque splat', group='Skinning')
         self.ready = False
+        self.setup()
 
     def currentFrames(self):
-        frames, _, maxDistance = self.source
-        f = np.asarray(frames.value if hasattr(frames, 'value') else frames(), dtype=float)
+        f = np.asarray(self.frames(), dtype=float)
         if f.shape[1] == 3:
             f = np.hstack([f, self.localRotations(f)])
-        if maxDistance is not None:
+        if self.maxDistance is not None:
             f = np.vstack([f, IDENTITY])
         return f
 
@@ -48,17 +50,15 @@ class SplatAssignment(Sofa.Core.Controller):
         return R.from_matrix(U @ Vt).inv().as_quat()
 
     def closestAnchor(self, splats, frames):
-        anchors = self.source[1]
-        if anchors is None:
-            robotFrames = frames if self.source[2] is None else frames[:-1]
+        if self.anchors is None:
+            robotFrames = frames if self.maxDistance is None else frames[:-1]
             dist, idx = cKDTree(robotFrames[:, :3]).query(splats, k=1)
             return idx, dist
 
-        anchors = anchors()
-        if all(t is not None and len(t) for _, t, _ in anchors):
+        if all(t is not None and len(t) for _, t, _ in self.anchors):
             scene = o3d.t.geometry.RaycastingScene()
             owner = {}
-            for v, t, index in anchors:
+            for v, t, index in self.anchors:
                 gid = scene.add_triangles(o3d.core.Tensor(np.asarray(v, dtype=np.float32)),
                                           o3d.core.Tensor(np.asarray(t, dtype=np.uint32)))
                 owner[gid] = index
@@ -69,8 +69,8 @@ class SplatAssignment(Sofa.Core.Controller):
             dist = np.linalg.norm(res['points'].numpy() - splats, axis=1)
             return lookup[res['geometry_ids'].numpy()], dist
 
-        pts = np.vstack([np.asarray(v, dtype=float) for v, _, _ in anchors])
-        owner = np.concatenate([[index] * len(v) for v, _, index in anchors])
+        pts = np.vstack([np.asarray(v, dtype=float) for v, _, _ in self.anchors])
+        owner = np.concatenate([[index] * len(v) for v, _, index in self.anchors])
         dist, nearest = cKDTree(pts).query(splats, k=1)
         return owner[nearest], dist
 
@@ -81,10 +81,9 @@ class SplatAssignment(Sofa.Core.Controller):
         frames = self.currentFrames()
         splats = np.asarray(self.cloud.container.positions.value, dtype=float)
         idx, dist = self.closestAnchor(splats, frames)
-        maxDistance = self.source[2]
-        if maxDistance is not None:
-            idx = np.where(dist > maxDistance, len(frames) - 1, idx)
-            Sofa.msg_info(self, f"{(dist <= maxDistance).sum()} / {len(splats)} splats rattachés au robot")
+        if self.maxDistance is not None:
+            idx = np.where(dist > self.maxDistance, len(frames) - 1, idx)
+            Sofa.msg_info(self, f"{(dist <= self.maxDistance).sum()} / {len(splats)} splats rattachés au robot")
 
         visual = self.cloud.visual
         visual.initFrames.value = frames

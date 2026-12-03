@@ -65,6 +65,6 @@ def createScene(rootNode):
     cloud = rootNode.addChild(Cloud("cloud", "splats/trompe_scale.ply"))
     rootNode.init()
 
-    rootNode.addObject(SplatAssignment(cloud, frames=simulation.Trunk.dofs.position, maxDistance=6)).setup()
+    rootNode.addObject(SplatAssignment(cloud, frames=simulation.Trunk.dofs.position, maxDistance=6))
 
     simulation.Trunk.VisualModel.OglModel.enable.value = False

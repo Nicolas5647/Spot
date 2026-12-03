@@ -79,6 +79,7 @@ def jointMeshes(robot):
 def addCloud(rootnode, robot, filename="splats/spot_export.ply"):
     cloud = rootnode.addChild(Cloud("cloud", filename))
     rootnode.init()
+    meshes = jointMeshes(robot)
     rootnode.addObject(SplatAssignment(cloud, frames=robot.Joints.jointsDof.position,
-                                       anchors=lambda: jointMeshes(robot))).setup()
+                                       anchors=meshes))
     return cloud
