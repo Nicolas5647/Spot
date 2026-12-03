@@ -75,7 +75,7 @@ class SplatAssignment(Sofa.Core.Controller):
         return owner[nearest], dist
 
     def setup(self):
-        if self.ready:
+        if self.ready or not self.cloud.getRoot().isInitialized():
             return
         self.ready = True
         frames = self.currentFrames()
