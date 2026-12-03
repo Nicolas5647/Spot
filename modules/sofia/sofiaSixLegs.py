@@ -14,12 +14,12 @@ LEG_ANCHORS = [[-90, -30,   75],
                [  0, -30,  90]]
 LEG_OFFSETS = [40, 0, 40, 0, 40, 0]
 IDENTITY_QUAT = [0, 0, 0, 1]
-Z_UP = [90.0, 0.0, 0.0]
+ROTATION = [90.0, 0.0, 0.0]
 
 
 def SofiaSixLegs(attachedTo,
                  name="Sofia",
-                 rotation=Z_UP,
+                 rotation=ROTATION,
                  translation=[0.0, 0.0, 0.0],
                  scale=[1.0, 1.0, 1.0],
                  surfaceMeshFileName=False,

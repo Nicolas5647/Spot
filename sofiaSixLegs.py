@@ -1,6 +1,6 @@
 from modules.common.cloud import Cloud
 from modules.common.miniskinning import SplatAssignment
-from modules.sofia.sofiaSixLegs import SofiaSixLegs, disableVisual, Z_UP
+from modules.sofia.sofiaSixLegs import SofiaSixLegs, disableVisual, ROTATION
 
 
 def createScene(rootNode):
@@ -23,7 +23,7 @@ def createScene(rootNode):
     rootNode.addObject('CollisionResponse', response='FrictionContactConstraint')
     rootNode.addObject('LocalMinDistance', name='Proximity', alarmDistance=10, contactDistance=1.5)
 
-    Floor(rootNode, name='Plane', translation=[0, 0, 10], rotation=Z_UP, color=[1.0, 0.0, 1.0],
+    Floor(rootNode, name='Plane', translation=[0, 0, 10], rotation=ROTATION, color=[1.0, 0.0, 1.0],
           isAStaticObject=True, uniformScale=10)
 
     sofia = SofiaSixLegs(rootNode, name='sofia_reduced', reduced=True, translation=[0, 0, 70])

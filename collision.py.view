@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Camera version="1.0">
     <!--Vector of 3 reals (x, y, z)-->
-    <position value="-0.161511 -4.73677 -0.610144"/>
+    <position value="-0.260834 -4.62683 0.598288"/>
     <!--Quaternion (x, y, z, w)-->
-    <orientation value="0.719676 0.00743333 -0.0308239 0.693586"/>
+    <orientation value="0.625037 -0.0011408 -0.0425216 0.779435"/>
     <!--Real-->
     <fieldOfView value="45"/>
     <!--Real-->
-    <distance value="4.73803"/>
+    <distance value="4.77863"/>
     <!--Real-->
-    <zNear value="0.528846"/>
+    <zNear value="0.528777"/>
     <!--Real-->
-    <zFar value="16.8515"/>
+    <zFar value="16.851"/>
     <!--Int (0 -> Perspective, 1 -> Orthographic)-->
     <projectionType value="Perspective"/>
 </Camera>
