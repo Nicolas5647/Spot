@@ -1,6 +1,6 @@
-from modules.header import addHeader, addSolvers
-from modules.spot import setupRobot
-from modules.inverse import setupInverse, AnimationController
+from modules.common.header import addHeader, addSolvers
+from modules.spot.spot import setupRobot
+from modules.spot.inverse import setupInverse, AnimationController
 from splib3 import animation
 
 

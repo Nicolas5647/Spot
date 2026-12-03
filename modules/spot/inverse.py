@@ -1,9 +1,11 @@
-from modules.spot import loadAnimations, keyframeTimes, feetAt, findKeyframes, LinearRamp, LEGS
-from splib3 import animation
-from urchin import URDF
 import Sofa
 import numpy as np
 from scipy.spatial.transform import Rotation as R, Slerp
+from splib3 import animation
+from urchin import URDF
+
+from modules.spot.animation import (LEGS, LinearRamp, feetAt, findKeyframes, hasRootFrames,
+                                    keyframeTimes, loadAnimations)
 
 
 def setupInverse(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1]):
@@ -54,10 +56,6 @@ def targetAnimation(target, frames, dt, state, factor):
     with mo.position.writeableArray() as w:
         w[0][:3] = position
         w[0][3:] = rotation
-
-
-def hasRootFrames(anim):
-    return len(anim["frames"]) > 0 and all("root" in f for f in anim["frames"])
 
 
 def relativeRootFrames(anim):
