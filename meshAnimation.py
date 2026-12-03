@@ -4,6 +4,7 @@ from math import pi
 import Sofa
 import Sofa.Core
 import numpy as np
+import os
 from scipy.spatial.transform import Rotation as R, Slerp
 from splib3 import animation
 try:
@@ -12,12 +13,12 @@ except ImportError:
     MyGui = None
 
 from modules.common.header import addHeader, addSolvers
+from modules.common.paths import DATA
 from modules.spot.animation import LinearRamp, findKeyframes, hasRootFrames
 from modules.spot.robot import SpotRobot
 
-
-ANIMATION = "data/animation/frames/meshTurn.json"
-OUTPUT = "Spot/data/animation/reverse/turn.json"
+ANIMATION = os.path.join(DATA, "animation/frames/meshTurn.json")
+OUTPUT = os.path.join(DATA, "animation/reverse/turn.json")
 
 def createScene(rootnode):
     settings, modelling, simulation = addHeader(rootnode, inverse=False, withCollision=True)

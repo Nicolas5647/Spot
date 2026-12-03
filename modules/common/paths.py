@@ -1,5 +1,6 @@
 import os
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = str(Path(__file__).parent.joinpath("../..").resolve())
 DATA = os.path.join(ROOT, 'data')
 MESHES = os.path.join(DATA, 'meshes') + '/'
