@@ -38,13 +38,13 @@ class SpotRobot(Sofa.Prefab):
 # Test/example scene
 def createScene(rootnode):
 
-    from modules.header import addHeader, addSolvers
+    from modules.common.header import addHeader, addSolvers
     try:
         import Sofa.ImGui as MyGui 
     except ImportError:
         MyGui = None
     from math import pi
-    from modules.robotconfigurations import spot_ctrl_joint_infos as spotInitConfiguration
+    from modules.spot.robotconfigurations import spot_ctrl_joint_infos as spotInitConfiguration
 
     settings, modelling, simulation = addHeader(rootnode, inverse=False, withCollision=False, friction=0)
 

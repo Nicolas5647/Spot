@@ -1,9 +1,8 @@
-from modules.header import addHeader, addSolvers
-from splib3 import animation
-from modules.inverse import addSliddingActuator, addTarget, addRootJointEffector
-from math import pi
 import numpy as np
-from scipy.spatial.transform import Rotation as R, Slerp
+from scipy.spatial.transform import Rotation as R
+from splib3 import animation
+
+from modules.spot.inverse import addSliddingActuator, addTarget, addRootJointEffector
 
 
 def targetAnimation(target, factor):

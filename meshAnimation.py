@@ -1,74 +1,23 @@
-from modules.header import addHeader, addSolvers
-from modules.robot import SpotRobot
-from splib3 import animation
+import json
 from math import pi
+
 import Sofa
 import Sofa.Core
+import numpy as np
+from scipy.spatial.transform import Rotation as R, Slerp
+from splib3 import animation
 try:
     import Sofa.ImGui as MyGui
 except ImportError:
     MyGui = None
-import numpy as np
-import json
+
+from modules.common.header import addHeader, addSolvers
+from modules.spot.animation import LinearRamp, findKeyframes, hasRootFrames
+from modules.spot.robot import SpotRobot
 
 
 ANIMATION = "data/animation/frames/meshTurn.json"
 OUTPUT = "Spot/data/animation/reverse/turn.json"
-
-def quat_mul(a, b):
-    """Produit de quaternions au format (x, y, z, w)."""
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-    ax, ay, az, aw = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
-    bx, by, bz, bw = b[..., 0], b[..., 1], b[..., 2], b[..., 3]
-    return np.stack([
-        aw*bx + ax*bw + ay*bz - az*by,
-        aw*by - ax*bz + ay*bw + az*bx,
-        aw*bz + ax*by - ay*bx + az*bw,
-        aw*bw - ax*bx - ay*by - az*bz,
-    ], axis=-1)
-
-
-def quat_conj(q):
-    q = np.asarray(q, dtype=float)
-    return np.array([-q[0], -q[1], -q[2], q[3]])
-
-
-def quat_rotate(q, v):
-    """Tourne le vecteur v par le quaternion q."""
-    q = np.asarray(q, dtype=float)
-    v = np.asarray(v, dtype=float)
-    u, w = q[:3], q[3]
-    t = 2.0 * np.cross(u, v)
-    return v + w * t + np.cross(u, t)
-
-
-def quat_slerp(a, b, s):
-    """Interpolation sphérique entre deux quaternions (plus court chemin)."""
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-    d = np.dot(a, b)
-    if d < 0.0:
-        b, d = -b, -d
-    if d > 0.9995:
-        q = a + s * (b - a)
-    else:
-        th = np.arccos(d)
-        q = (np.sin((1.0 - s) * th) * a + np.sin(s * th) * b) / np.sin(th)
-    return q / np.linalg.norm(q)
-
-
-def LinearRamp(beginValue=0.0, endValue=1.0, scale=0.5):
-    """Linear interpolation between two values
-
-    Examples:
-        LinearRamp(10, 20, 0.5)
-
-    """
-    begin = np.asarray(beginValue, dtype=float)
-    end = np.asarray(endValue, dtype=float)
-    return (end - begin) * scale + begin
-
 
 def createScene(rootnode):
     settings, modelling, simulation = addHeader(rootnode, inverse=False, withCollision=True)
@@ -88,13 +37,7 @@ def createScene(rootnode):
 recording = {"factor": None}
 
 def anim(constraint, target, root, data, dt, effectors, factor):
-    i = 0
-    while i < len(dt) - 1 and dt[i + 1] <= factor:
-        i += 1
-    j = i + 1 if i < len(dt) - 1 else 0
-    span = (dt[j] if j > i else 1.0) - dt[i]
-    local = (factor - dt[i]) / span if span > 0 else 0.0
-
+    i, j, local = findKeyframes(dt, factor)
     frameBegin = data["frames"][i]
     frameEnd = data["frames"][j]
 
@@ -104,7 +47,7 @@ def anim(constraint, target, root, data, dt, effectors, factor):
             rootEnd = frameEnd["root"]
             w[0][:3] = LinearRamp(rootBegin[:3], rootEnd[:3], local)
             w[0][2] = 0
-            w[0][3:] = quat_slerp(rootBegin[3:], rootEnd[3:], local)
+            w[0][3:] = Slerp([0, 1], R.from_quat([rootBegin[3:], rootEnd[3:]]))(local).as_quat()
         else:
             w[0] = [0, 0, 0, 0, 0, 0, 1]
 
@@ -128,10 +71,6 @@ def writeOutput(frames, data):
     print(f"{len(frames)} frames sauvegardées")
 
 
-def hasRootFrames(data):
-    return len(data["frames"]) > 0 and all("root" in f for f in data["frames"])
-
-
 def effectorsEntry(effectors, target, t, hasRoot=True):
     entry = {"t": t}
     if hasRoot:
@@ -143,7 +82,7 @@ def effectorsEntry(effectors, target, t, hasRoot=True):
 
     for name, mo in effectors.items():
         p = np.array(mo.position.value[0], dtype=float)
-        p = quat_rotate(quat_conj(q_root), p - p_root)
+        p = R.from_quat(q_root).inv().apply(p - p_root)
         entry[name[:2]] = p.tolist()
     return entry
 
@@ -226,9 +165,8 @@ def read():
         root_pos[:, :3] -= root_pos[0, :3]
 
         a = np.radians(-90)
-        q_R = np.array([np.sin(a/2), 0.0, 0.0, np.cos(a/2)])
-        q_R = np.broadcast_to(q_R, root_pos[:, 3:].shape)
-        root_pos[:, 3:] = quat_mul(root_pos[:, 3:], q_R)
+        q_R = [np.sin(a/2), 0.0, 0.0, np.cos(a/2)]
+        root_pos[:, 3:] = (R.from_quat(root_pos[:, 3:]) * R.from_quat(q_R)).as_quat()
 
         joints = frames[:, 7:]
         nameJoints = ["fr.hx", "fr.hy", "fr.kn", "fl.hx", "fl.hy", "fl.kn",

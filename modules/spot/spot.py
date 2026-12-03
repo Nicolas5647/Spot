@@ -1,53 +1,15 @@
-from modules.robot import SpotRobot
-from modules.robotconfigurations import spot_ctrl_joint_infos as spotInitConfiguration
-from modules.cloud import Cloud
-from modules.miniskinning import SplatAssignment
 from math import pi
+
+import numpy as np
 try:
     import Sofa.ImGui as MyGui
-except:
+except ImportError:
     MyGui = None
-import numpy as np
-import json
-import os
 
-FOLDER = "data/animation/reverse"
-LEGS = ["fl", "fr", "hl", "hr"]
-
-
-def LinearRamp(beginValue=0.0, endValue=1.0, scale=0.5):
-    begin = np.asarray(beginValue, dtype=float)
-    end = np.asarray(endValue, dtype=float)
-    return (end - begin) * scale + begin
-
-
-def findKeyframes(dt, factor):
-    i = 0
-    while i < len(dt) - 1 and dt[i + 1] <= factor:
-        i += 1
-    j = i + 1 if i < len(dt) - 1 else 0
-    span = (dt[j] if j > i else 1.0) - dt[i]
-    local = (factor - dt[i]) / span if span > 0 else 0.0
-    return i, j, min(max(local, 0.0), 1.0)
-
-
-def loadAnimations(folder=FOLDER):
-    animations = {}
-    for name in os.listdir(folder):
-        with open(os.path.join(folder, name), "r", encoding="UTF-8") as file:
-            animations[name[:-5]] = json.load(file)
-    return animations
-
-
-def keyframeTimes(anim):
-    duration = anim["duration"]
-    return [f["t"] / duration if duration != 0 else f["t"] for f in anim["frames"]]
-
-
-def feetAt(anim, dt, factor):
-    # Positions des pieds (fl, fr, hl, hr) dans le repère du root
-    i, j, local = findKeyframes(dt, factor)
-    return np.array([LinearRamp(anim["frames"][i][leg], anim["frames"][j][leg], local) for leg in LEGS])
+from modules.common.cloud import Cloud
+from modules.common.miniskinning import SplatAssignment
+from modules.spot.robot import SpotRobot
+from modules.spot.robotconfigurations import spot_ctrl_joint_infos as spotInitConfiguration
 
 
 def setupRobot(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], withConstraint=False):
@@ -102,12 +64,21 @@ def disableVisual(robot):
                 vis.visualModel.enable.value = False
 
 
+def jointMeshes(robot):
+    meshes = []
+    for node in robot.Joints.children:
+        if not hasattr(node, 'jointMapping') or not hasattr(node, 'Visual'):
+            continue
+        index = node.jointMapping.index.value
+        for vis in node.Visual.children:
+            if not vis.name.value.endswith("hip_0"):
+                meshes.append((vis.visualModel.position.value, vis.visualModel.triangles.value, index))
+    return meshes
+
+
 def addCloud(rootnode, robot, filename="splats/spot_export.ply"):
     cloud = rootnode.addChild(Cloud("cloud", filename))
     rootnode.init()
-    rootnode.addObject(SplatAssignment(robot, cloud))
-
-    rootnode.cloud.visual.frames.setParent(robot.Joints.jointsDof.position)
-    rootnode.cloud.visual.initFrames.value = robot.Joints.jointsDof.position.value
-    rootnode.cloud.visual.frameIndices.setParent(rootnode.SplatAssignment.idx)
+    rootnode.addObject(SplatAssignment(cloud, frames=robot.Joints.jointsDof.position,
+                                       anchors=lambda: jointMeshes(robot))).setup()
     return cloud
