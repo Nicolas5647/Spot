@@ -60,4 +60,7 @@ Simulation of the Spot robot using the SoftRobots and Sofa.RigidBodyDynamics plu
     runSofa -l SofaPython3,SofaImGui -g imgui inverse.py
     ```
     - `inverse.py`: Spot follows the animations using inverse kinematics
-   
+    - `collision.py`: Spot is subject to gravity and moves forward through foot friction
+    - `trunk.py`: Trunk follows target using inverse kinematics
+    - `sofiaSixLegs.py`: six-legged soft robot with reduced legs, steered with the arrow keys
+    - `meshAnimation.py`: replays a joint animation on Spot and records the feet positions
