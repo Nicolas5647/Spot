@@ -17,8 +17,8 @@ from modules.common.paths import DATA
 from modules.spot.animation import LinearRamp, findKeyframes, hasRootFrames
 from modules.spot.robot import SpotRobot
 
-ANIMATION = os.path.join(DATA, "animation/frames/meshTurn.json")
-OUTPUT = os.path.join(DATA, "animation/reverse/turn.json")
+ANIMATION = os.path.join(DATA, "animation/joints/Spot_sway_dance.json")
+OUTPUT = os.path.join(DATA, "animation/reverse/Spot_sway_dance.json")
 
 def createScene(rootnode):
     settings, modelling, simulation = addHeader(rootnode, inverse=False, withCollision=True)
@@ -191,9 +191,9 @@ def read():
     return data, dt
 
 
-def setupRobot(rootnode, simulation):
-    simulation.addChild(SpotRobot("data/model.urdf", freeFlyer=True))
-    robot = simulation.SpotRobot.Robot
+def setupRobot(rootnode, simulation, name="SpotRobot"):
+    spot = simulation.addChild(SpotRobot("data/model.urdf", freeFlyer=True, name=name))
+    robot = spot.Robot
     robot.Joints.universe.activated = False
 
     jointNodes = [n for n in robot.Joints.children
@@ -204,9 +204,9 @@ def setupRobot(rootnode, simulation):
 
     goalsEffectors = addEffector(robot)
     targetEffector = addRootJointEffector(robot.Joints.root_joint)
-    simulation.SpotRobot.RootJoint.addObject('PartialFixedProjectiveConstraint', template='Rigid3',
-                                             fixedDirections=[0, 0, 1, 0, 0, 0])
-    freeFlyer = simulation.SpotRobot.RootJoint.getObject("Free-Flyer")
+    spot.RootJoint.addObject('PartialFixedProjectiveConstraint', template='Rigid3',
+                                fixedDirections=[0, 0, 1, 0, 0, 0])
+    freeFlyer = spot.RootJoint.getObject("Free-Flyer")
     if len(data["frames"]) == 1 or data["duration"] == 0:
         rootnode.addObject(PoseRecorder(data, goalsEffectors, targetEffector.MechanicalObject,
                                         freeFlyer, name="PoseRecorder"))
