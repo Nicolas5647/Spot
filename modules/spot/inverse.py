@@ -8,14 +8,19 @@ from modules.spot.animation import (LEGS, LinearRamp, feetAt, findKeyframes, has
                                     keyframeTimes, loadAnimations)
 
 
-def setupInverse(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1]):
-    robot = simulation.SpotRobot.Robot
+def setupInverse(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], name="SpotRobot", fixed=False):
+    spot = simulation.getChild(name)
+    robot = spot.Robot
     addJointActuator(robot)
-    addSliddingActuator(simulation.SpotRobot.RootJoint)
+    if fixed:
+        fixRootJoint(spot.RootJoint)
+    else:
+        addSliddingActuator(spot.RootJoint)
     target = addTarget(rootnode, position)
     goals = addGoals(target)
     addEffector(robot, goals)
-    addRootJointEffector(robot.Joints.root_joint, target)
+    if not fixed:
+        addRootJointEffector(robot.Joints.root_joint, target)
     return target, goals
 
 
@@ -67,10 +72,11 @@ def relativeRootFrames(anim):
 
 
 class AnimationController(Sofa.Core.Controller):
-    def __init__(self, target, goals, manager, *args, **kwargs):
+    def __init__(self, target, goals, manager, fixed=False, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "AnimationController"
         self.done = False
+        self.fixed = fixed
         self.target = target
         self.goals = goals
         self.manager = manager
@@ -101,7 +107,7 @@ class AnimationController(Sofa.Core.Controller):
                           duration=anim["duration"], mode="loop")
         self.currentSpotAnim = self.manager.animations[-1]
 
-        if self.lastKey != key:
+        if not self.fixed and self.lastKey != key:
             self.lastKey = key
             if self.currentTargetAnim:
                 self.manager.removeAnimation(self.currentTargetAnim)
@@ -125,8 +131,13 @@ def addJointActuator(robot):
     for i, node in enumerate(jointNodes):
         limit = urdf.joint_map[node.name.value].limit
         robot.addObject('JointActuator', template='Vec1', name='joint' + str(i), index=i,
-                        maxAngle=limit.upper, minAngle=limit.lower, initAngle=0,
+                        maxAngle=limit.upper, minAngle=limit.lower, initAngle=(limit.upper + limit.lower) / 2,
                         maxAngleVariation=0.05)
+
+
+def fixRootJoint(node):
+    node.addObject('UniformMass', template='Rigid3', totalMass=16)
+    node.addObject('FixedProjectiveConstraint', template='Rigid3', indices=0)
 
 
 def addSliddingActuator(node):

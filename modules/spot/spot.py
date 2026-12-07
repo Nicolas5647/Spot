@@ -12,27 +12,30 @@ from modules.spot.robot import SpotRobot
 from modules.spot.robotconfigurations import spot_ctrl_joint_infos as spotInitConfiguration
 
 
-def setupRobot(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], withConstraint=False):
-    rootnode.addObject("InteractiveCamera", name="camera")
-    rootnode.addObject("PointCloudRenderer", name="renderer", camera=rootnode.camera.linkpath)
+def setupRobot(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], withConstraint=False, name="SpotRobot", withCloud=True):
+    if withCloud:
+        rootnode.addObject("InteractiveCamera", name="camera")
+        rootnode.addObject("PointCloudRenderer", name="renderer", camera=rootnode.camera.linkpath)
 
-    simulation.addChild(SpotRobot("data/model.urdf", freeFlyer=True))
-    robot = simulation.SpotRobot.Robot
+    spot = simulation.addChild(SpotRobot("data/model.urdf", freeFlyer=True, name=name))
+    robot = spot.Robot
     robot.Joints.universe.activated = False
     jointNodes = [n for n in robot.Joints.children if n.name.value not in ("universe", "root_joint")]
     positions = np.copy(robot.dofs.position.value)
     constraints = addJointConstraint(robot, jointNodes, positions)
 
-    zero = np.copy(robot.dofs.position.value)
-    robot.dofs.position = positions.tolist()
-    cloud = addCloud(rootnode, robot)
-    robot.dofs.position = zero
+    cloud = None
+    if withCloud:
+        zero = np.copy(robot.dofs.position.value)
+        robot.dofs.position = positions.tolist()
+        cloud = addCloud(rootnode, robot)
+        robot.dofs.position = zero
+        disableVisual(robot)
 
     if not withConstraint:
         removeConstraint(robot, constraints)
-    disableVisual(robot)
 
-    freeFlyer = simulation.SpotRobot.RootJoint.getObject("Free-Flyer")
+    freeFlyer = spot.RootJoint.getObject("Free-Flyer")
     freeFlyer.position = [position]
     freeFlyer.rest_position = [position]
     return robot, cloud

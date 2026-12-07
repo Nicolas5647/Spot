@@ -3,9 +3,9 @@ import numpy as np
 
 class SpotRobot(Sofa.Prefab):
 
-    def __init__(self, urdf="data/model.urdf", freeFlyer=False):
+    def __init__(self, urdf="data/model.urdf", freeFlyer=False, name="SpotRobot"):
         Sofa.Prefab.__init__(self)
-        self.name = 'SpotRobot'
+        self.name = name
         self.freeFlyer = freeFlyer
         self.urdf = urdf
 
