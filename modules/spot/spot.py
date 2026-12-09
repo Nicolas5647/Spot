@@ -13,10 +13,6 @@ from modules.spot.robotconfigurations import spot_ctrl_joint_infos as spotInitCo
 
 
 def setupRobot(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], withConstraint=False, name="SpotRobot", withCloud=True):
-    if withCloud:
-        rootnode.addObject("InteractiveCamera", name="camera")
-        rootnode.addObject("PointCloudRenderer", name="renderer", camera=rootnode.camera.linkpath)
-
     spot = simulation.addChild(SpotRobot("data/model.urdf", freeFlyer=True, name=name))
     robot = spot.Robot
     robot.Joints.universe.activated = False

@@ -10,6 +10,9 @@ def createScene(rootnode):
     manager = animation.AnimationManager(rootnode)
     rootnode.addObject(manager)
 
+    rootnode.addObject("InteractiveCamera", name="camera")
+    rootnode.addObject("PointCloudRenderer", name="renderer", camera=rootnode.camera.linkpath)
+
     addSolvers(simulation, rayleighStiffness=0)
     rootnode.VisualStyle.displayFlags = ["showVisual"]
 
