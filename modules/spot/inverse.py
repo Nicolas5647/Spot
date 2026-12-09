@@ -27,6 +27,20 @@ def setupInverse(rootnode, simulation, position=[0, 0, 0, 0, 0, 0, 1], name="Spo
 def spotAnimation(goals, anim, dt, factor):
     goals.mapping.initialPoints = feetAt(anim, dt, factor).tolist()
 
+beginTransi = None
+def transition(goals, anim, factor):
+    global beginTransi
+    if factor == 0:
+        beginTransi = np.array(goals.mapping.initialPoints.value, copy=True)
+    
+    pos = [LinearRamp(beginTransi[i], anim["frames"][0][leg], factor) for i, leg in enumerate(LEGS)]
+    goals.mapping.initialPoints = pos
+
+def delayTargetAnimation(goals, anim, dt, controller, factor):
+    print("Start Animation")
+    animation.animate(spotAnimation, {"goals": goals, "anim": anim, "dt": dt},
+                        duration=anim["duration"], mode="loop")
+    controller.currentSpotAnim = controller.manager.animations[-1]    
 
 def composePose(begin, relPosition, relRotation):
     rotationBegin = R.from_quat(begin[3:])
@@ -38,7 +52,6 @@ def composePose(begin, relPosition, relRotation):
 def targetAnimation(target, frames, dt, state, factor):
     mo = target.MechanicalObject
 
-    # Nouvelle boucle (ou premier appel) : on repart de la pose actuelle de la cible
     if state["begin"] is None or (state["previous"] is not None and factor < state["previous"]):
         state["begin"] = np.array(mo.position.value[0], dtype=float, copy=True)
     state["previous"] = factor
@@ -101,15 +114,28 @@ class AnimationController(Sofa.Core.Controller):
         dt = keyframeTimes(anim)
         print(f"{key} animation")
 
-        if self.currentSpotAnim:
+        wasPlaying = self.currentSpotAnim is not None
+        if wasPlaying:
+            animation.animate(transition,
+                            {"goals": self.goals, "anim": anim},
+                            duration=1)
             self.manager.removeAnimation(self.currentSpotAnim)
-        animation.animate(spotAnimation, {"goals": self.goals, "anim": anim, "dt": dt},
-                          duration=anim["duration"], mode="loop")
-        self.currentSpotAnim = self.manager.animations[-1]
+            self.currentSpotAnim = None
+
+        if not wasPlaying:
+            print("Animation without delay")
+            animation.animate(spotAnimation, {"goals": self.goals, "anim": anim, "dt": dt},
+                            duration=anim["duration"], mode="loop")
+            self.currentSpotAnim = self.manager.animations[-1]
+        else:
+            animation.animate(lambda **kwargs: None,
+                            {"goals": self.goals, "anim": anim, "dt": dt, "controller": self},
+                            duration=1, mode="once",
+                            onDone=delayTargetAnimation)
 
         if not self.fixed and self.lastKey != key:
             self.lastKey = key
-            if self.currentTargetAnim:
+            if self.currentTargetAnim is not None:
                 self.manager.removeAnimation(self.currentTargetAnim)
             state = {"begin": None, "previous": None}
             animation.animate(targetAnimation, {"target": self.target, "frames": self.animationsTarget[key], "dt": dt, "state": state},
