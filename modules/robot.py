@@ -3,15 +3,21 @@ import numpy as np
 
 class SpotRobot(Sofa.Prefab):
 
-    def __init__(self, urdf="data/model.urdf"):
+    def __init__(self, urdf=None, name="SpotRobot", modelDirectory="data/",
+            freeFlyer=False, collision=False, jointsActuators=False):
         Sofa.Prefab.__init__(self)
-        self.name = 'SpotRobot'
+        self.name = name
         self.urdf = urdf
 
-        # Add the robot model to the scene graph
-        self.__addRobot()
+        self.modelDirectory = modelDirectory
+        self.freeFlyer = freeFlyer
+        self.collision = collision
+        self.jointsActuators = jointsActuators
 
-    def __addRobot(self):
+        # Add the robot model to the scene graph
+        self._addRobot()
+
+    def _addRobot(self):
 
         # Robot node
         settings = self.addChild('Settings')
@@ -23,11 +29,11 @@ class SpotRobot(Sofa.Prefab):
 
         self.addObject('URDFModelLoader', 
                         filename=self.urdf, 
-                        modelDirectory="data/", 
-                        useFreeFlyerRootJoint=False, 
+                        modelDirectory=self.modelDirectory, 
+                        useFreeFlyerRootJoint=self.freeFlyer, 
                         printLog=False, 
-                        addCollision=False, 
-                        addJointsActuators=False)
+                        addCollision=self.collision, 
+                        addJointsActuators=self.jointsActuators)
         robot = self.getChild("Robot")
         mechanical = robot.Model.getMechanicalState()
         mechanical.showObject = False
